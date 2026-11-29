@@ -4,11 +4,17 @@ This project estimates how many runs the batting team will score **from the firs
 
 **▶ [Open the interactive explorer](https://wiitytily0529.github.io/RE24_run_environment_runner_speed/outputs/re24-model-explorer.html)**
 
+**Key result:** on held-out 2025 data (171,861 PA starts), adding individual runner Sprint Speed improves on the FanGraphs-style batter-and-run-environment model (72 terms) and on the plain RE24 table. Both bootstrap intervals exclude zero. Letting the wOBA or speed effects vary with run environment gives no measurable gain. In the final 75-term model, +.010 batter wOBA is worth +0.017 runs with no outs and the bases empty, and +0.054 with two outs and the bases loaded.
+
+## Research question
+
+Run expectancy tables treat every batter, runner, and scoring environment as average. How much do the batter's quality, the league's scoring level that month, and the speed of the runners on base change the runs a team can expect from the start of a plate appearance, and do those effects interact?
+
 ## Open the final HTML
 
 Open the [live page](https://wiitytily0529.github.io/RE24_run_environment_runner_speed/outputs/re24-model-explorer.html) on GitHub Pages. Clicking the file in the GitHub file list shows its source code instead. To run it locally, open [re24-model-explorer.html](outputs/re24-model-explorer.html) in a browser. It needs no Python or server; only the web fonts need a connection.
 
-1. Pick a model at the top: the final 75-term model, the 99-term model with wOBA × RPG, or the 100-term model with both wOBA × RPG and speed × RPG. A link can open a specific model with `#final-75`, `#woba-rpg-99`, or `#both-100`.
+1. Pick a model at the top: the final 75-term model, the 99-term model with wOBA × RPG, or the 102-term model with wOBA × RPG and a separate speed × RPG term for each base. A link can open a specific model with `#final-75`, `#woba-rpg-99`, or `#both-102`.
 2. Click the bases on the diamond to add or remove runners, and select **0**, **1**, or **2** outs.
 3. Choose **regressed batter wOBA** in **.010** steps and **team RPG** from **3.75 to 5.00** in **0.25** steps. RPG means runs per **team** per game.
 4. Set the Sprint Speed of each occupied runner in **1 ft/s** steps. Only occupied bases show a speed selector. For a runner whose speed is unknown, choose the training average, about 27 ft/s.
@@ -18,7 +24,7 @@ Open the [live page](https://wiitytily0529.github.io/RE24_run_environment_runner
 
 The breakdown uses .320 wOBA as a display reference. The model fit uses raw regressed wOBA in .010 units. The **3.75** and **5.00 RPG** options are marked as outside the training data because the 2022–24 training data contain four rounded levels from **4.00 to 4.75**.
 
-`re24_compare.py` refreshes this file's embedded data on every run from `explorer_models.json`, so it always matches the latest fit. The page is also published as a private claude.ai artifact; share it from the page's Share menu.
+`re24_compare.py` refreshes this file's embedded data on every run from `explorer_models.json`, so it always matches the latest fit.
 
 ## Repository layout
 
@@ -100,14 +106,16 @@ The interaction models let those values change with RPG. The models below were r
 | --- | --- | --- |
 | `woba_rpg_interaction_99` (wOBA × RPG): gap | 0.052 | 0.096 |
 | `woba_rpg_interaction_99`: runner on second, +1 ft/s | +0.0116 | +0.0116 |
-| 100-term model (wOBA × RPG and speed × RPG): gap | 0.053 | 0.096 |
-| 100-term model: runner on second, +1 ft/s | +0.0052 | +0.0158 |
+| `both_interactions_100` (wOBA × RPG and one shared speed × RPG term): gap | 0.053 | 0.096 |
+| `both_interactions_100`: runner on second, +1 ft/s | +0.0052 | +0.0158 |
+| `both_interactions_by_base_102` (wOBA × RPG and speed × RPG per base): gap | 0.053 | 0.096 |
+| `both_interactions_by_base_102`: runner on second, +1 ft/s | −0.0073 | +0.0243 |
 
-In these models the batter gap nearly doubles between 4.00 and 4.75 RPG, and in the 100-term model the speed effect triples. The 100-term model had a 2025 RMSE of 0.980085 and the 99-term model 0.980084. Neither did better than the final model's 0.980049. The fitted interactions look large in one state, but over all PAs they move predictions by only a few hundredths of a run, which is too little to show up against per-PA run variance. They are also estimated from only four RPG levels, 4.00 to 4.75.
+In these models the batter gap nearly doubles between 4.00 and 4.75 RPG. With one shared speed × RPG term the second-base speed effect triples; with a term per base it even turns negative at 4.00 RPG, which is not plausible. The 2025 RMSE was 0.980084 for the 99-term model, 0.980085 for the 100-term model, and 0.980079 for the 102-term model. Neither did better than the final model's 0.980049. The fitted interactions look large in one state, but over all PAs they move predictions by only a few hundredths of a run, which is too little to show up against per-PA run variance. They are also estimated from only four RPG levels, 4.00 to 4.75.
 
 ## Comparison on 2025
 
-All seven models are fitted on the same QR-compressed training data. Each comparison model except `both_interactions_100` differs from the final model in one respect.
+All nine models are fitted on the same QR-compressed training data. Each comparison model except `both_interactions_100` and `both_interactions_by_base_102` differs from the final model in one respect.
 
 | Model | Terms | 2025 RMSE | Final minus model (95% interval) |
 | --- | --- | --- | --- |
@@ -118,13 +126,23 @@ All seven models are fitted on the same QR-compressed training data. Each compar
 | `fangraphs_72`: no runner terms, as in the FanGraphs tool | 72 | 0.980280 | −0.000360 to −0.000108 |
 | `re24_table_24`: state averages only | 24 | 0.981714 | −0.002066 to −0.001243 |
 | `both_interactions_100`: wOBA × RPG and speed × RPG together | 100 | 0.980085 | −0.000094 to +0.000023 |
+| `with_speed_rpg_by_base_78`: adds a speed × RPG term for each base | 78 | 0.980045 | −0.000039 to +0.000044 |
+| `both_interactions_by_base_102`: wOBA × RPG and speed × RPG for each base | 102 | 0.980079 | −0.000093 to +0.000033 |
+
+The per-base models replace the one shared speed × RPG coefficient with three: the column for base *b* is that runner's centered Sprint Speed times (team RPG − 4.446) / 0.25. The shared column is the sum of the three, so the 76- and 100-term models are the per-base models with equal coefficients. The fitted coefficients are in `speed_rpg_terms.csv`:
+
+| Model | 1B | 2B | 3B |
+| --- | --- | --- | --- |
+| `with_speed_rpg_76` (shared) | +0.0037 | +0.0037 | +0.0037 |
+| `with_speed_rpg_by_base_78` | +0.0006 | +0.0105 | +0.0020 |
+| `both_interactions_by_base_102` | +0.0004 | +0.0105 | +0.0017 |
 
 The intervals come from a paired game-level bootstrap with 2,000 resamples. RMSE stays near 0.98 for every model because runs after a single PA vary widely, so compare the intervals rather than the raw RMSE gaps. None of the models produced a negative 2025 prediction.
 
 - **Runner speed helps.** The final model beats `fangraphs_72` and the plain RE24 table, and both intervals exclude 0.
-- **Neither RPG interaction helps.** Adding wOBA × RPG (24 terms) or speed × RPG (1 term) gives no measurable improvement, and both intervals include 0. This agrees with the FanGraphs article, which found that wOBA × run-environment interactions did not improve its fit. The interactions are too small to detect with 2022–24 data. That is not proof that they are zero.
-- **Speed × RPG behaves badly outside the data.** In `with_speed_rpg_76`, extending the line to 3.75 RPG makes the third-base speed effect negative (−0.0026 runs per ft/s). This is one reason the final model leaves the term out.
-- **Leave-one-season-out over 2022–25** puts `re24_table_24` last and `fangraphs_72` second to last in every held-out season. The four models with runner speed are within 0.00005 RMSE of each other, with no consistent winner. `final_75` is best for 2022 and 2025, `woba_rpg_interaction_99` for 2023, and `with_speed_rpg_76` for 2024.
+- **Neither RPG interaction helps.** Adding wOBA × RPG (24 terms), a shared speed × RPG term (1 term), or a speed × RPG term per base (3 terms) gives no measurable improvement, and every interval includes 0. `with_speed_rpg_by_base_78` has the lowest 2025 RMSE, but only by 0.000004. This agrees with the FanGraphs article, which found that wOBA × run-environment interactions did not improve its fit. The interactions are too small to detect with 2022–24 data. That is not proof that they are zero.
+- **Speed × RPG behaves badly outside the data.** In `with_speed_rpg_76`, extending the line to 3.75 RPG makes the third-base speed effect negative (−0.0026 runs per ft/s). This is one reason the final model leaves the term out. With a term per base it is worse: in `with_speed_rpg_by_base_78` the second-base speed effect is −0.0072 runs per ft/s at 4.00 RPG, a level inside the training data, and +0.0242 at 4.75.
+- **Leave-one-season-out over 2022–25** puts `re24_table_24` last and `fangraphs_72` second to last in every held-out season. The models with runner speed are within 0.00006 RMSE of each other, with no consistent winner. `with_speed_rpg_by_base_78` is best for 2022 and 2025, `woba_rpg_interaction_99` for 2023, and `both_interactions_100` for 2024.
 
 ## Reproduce the fit
 
@@ -139,6 +157,7 @@ The command writes these files to [`outputs/compare-from2022-valid2025`](outputs
 - evaluation, calibration, bootstrap, and leave-one-season-out tables;
 - the 75 named coefficients (`coefficients.csv`) and `fit.npz`;
 - `batter_season_woba.csv` for 2022–24, with player names;
+- `speed_rpg_terms.csv`, the speed and speed × RPG coefficients per base for every model with runner speed;
 - `explorer_models.json`, the coefficients of the three explorer models. The same data is written into `outputs/re24-model-explorer.html`.
 
 The final HTML embeds that folder's `fit.npz` and the observed 2025 values from its `calibration.csv`. Running the command does not regenerate the HTML.
@@ -161,9 +180,21 @@ To confirm a code change leaves these fits unchanged, copy an output folder some
 python tests/check_monotone_outputs.py path/to/saved-copy
 ```
 
+## Limitations
+
+- The model is retrospective: full-season batter wOBA, full-month scoring levels, and some Sprint Speed measurements use information from after the PA.
+- RPG is rounded to four observed levels (4.00–4.75), so the 3.75 and 5.00 options in the explorer extrapolate.
+- RMSE differences between models are tiny compared with per-PA run variance; conclusions rest on the paired bootstrap intervals.
+- Extra innings, half-innings without a following half to confirm the score, and listed resumed games are excluded.
+- Pitcher, defence, and park are not modelled.
+
 ## References
 
 - [FanGraphs batter-specific run expectancy](https://blogs.fangraphs.com/introducing-the-batter-specific-run-expectancy-tool/)
 - [FanGraphs reliability and regression to the mean](https://blogs.fangraphs.com/a-new-way-to-look-at-sample-size-math-supplement/)
 - [FanGraphs seasonal wOBA weights](https://www.fangraphs.com/tools/guts?type=cn)
 - [Baseball Savant Sprint Speed](https://baseballsavant.mlb.com/leaderboard/sprint_speed)
+
+## License
+
+[MIT](LICENSE.md)
