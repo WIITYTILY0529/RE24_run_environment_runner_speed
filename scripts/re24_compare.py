@@ -116,6 +116,9 @@ def fit_models(train, valid):
 def validate(valid, predictions):
     evaluation = pd.DataFrame(metrics(predictions, valid), columns=["model", "n", "rmse", "negative_predictions"])
     evaluation.insert(1, "coefficients", [len(MODELS[name][0]) for name in evaluation.model])
+    # Share of the plain RE24 table's squared error that the model removes.
+    table_mse = evaluation.set_index("model").rmse["re24_table_24"] ** 2
+    evaluation["skill_vs_table"] = 1 - evaluation.rmse ** 2 / table_mse
     calibration = []
     for name, prediction in predictions.items():
         scored = valid[["outs", "bases", "runs_remaining"]].assign(prediction=prediction)
@@ -157,6 +160,7 @@ def explorer_data(fits, evaluation, calibration, train, valid_season, rpg_refere
     """Return the explorer models in one form: the wOBA slope is a line between
     its values at RPG_LOW and RPG_HIGH, and the speed slope may change with RPG."""
     rmse = evaluation.set_index("model").rmse
+    skill = evaluation.set_index("model").skill_vs_table
     models = []
     for name, label in EXPLORER.items():
         columns = MODELS[name][0]
@@ -164,6 +168,7 @@ def explorer_data(fits, evaluation, calibration, train, valid_season, rpg_refere
         block = lambda cols: [beta[c] for c in cols]
         low, high = (block(WOBA), block(WOBA)) if WOBA[0] in beta else (block(WOBA_LOW), block(WOBA_HIGH))
         models.append({"id": name, "label": label, "terms": len(columns), "rmse": float(rmse[name]),
+                       "skill": float(skill[name]),
                        "intercept": block(STATE), "woba_low": low, "woba_high": high, "rpg": block(RPG),
                        "speed": block(RUNNER), "speed_rpg": speed_rpg(beta)})
     observed = calibration[calibration.model.eq(FINAL)].sort_values(["outs", "bases"])

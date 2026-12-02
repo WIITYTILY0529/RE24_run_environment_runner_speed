@@ -4,7 +4,7 @@ This project estimates how many runs the batting team will score **from the firs
 
 **▶ [Open the interactive explorer](https://wiitytily0529.github.io/RE24_run_environment_runner_speed/outputs/re24-model-explorer.html)**
 
-**Key result:** on held-out 2025 data (165,070 PA starts in innings 1–8), adding individual runner Sprint Speed improves on the FanGraphs-style batter-and-run-environment model (72 terms) and on the plain RE24 table. Both bootstrap intervals exclude zero. Letting the wOBA or speed effects vary with run environment gives no measurable gain. In the final 75-term model, +.010 batter wOBA is worth +0.017 runs with no outs and the bases empty, and +0.055 with two outs and the bases loaded.
+**Key result:** on held-out 2025 data (165,070 PA starts in innings 1–8), adding individual runner Sprint Speed improves on the FanGraphs-style batter-and-run-environment model (72 terms) and on the plain RE24 table. Both bootstrap intervals exclude zero. Relative to the RE24 table, the final model removes 0.349% of the squared error and the FanGraphs-style model 0.303%. Letting the wOBA or speed effects vary with run environment gives no measurable gain. In the final 75-term model, +.010 batter wOBA is worth +0.017 runs with no outs and the bases empty, and +0.055 with two outs and the bases loaded.
 
 ## Research question
 
@@ -20,7 +20,7 @@ Open the [live page](https://wiitytily0529.github.io/RE24_run_environment_runner
 4. Set the Sprint Speed of each occupied runner in **1 ft/s** steps. Only occupied bases show a speed selector. For a runner whose speed is unknown, choose the training average, about 27 ft/s.
 5. Compare **Observed 2025** with the **Model prediction**. The observed value averages eligible 2025 starts in innings 1–8 in the selected base-out state across batters and scoring environments. The prediction uses the settings you choose.
 6. Switch between **Table** and **Graph** to see the contributions to the difference. **What one step adds** shows the predicted change from +.010 wOBA, or from +1 ft/s for one runner, holding the other settings fixed.
-7. The table under the result shows all three models' predictions and step values for the current situation. Change RPG between 4.00 and 4.75 to see the two interaction models change while the final model stays fixed.
+7. The table under the result shows all three models' predictions and step values for the current situation, with each model's 2025 RMSE and skill vs the RE24 table. Change RPG between 4.00 and 4.75 to see the two interaction models change while the final model stays fixed.
 
 The breakdown uses .320 wOBA as a display reference. The model fit uses raw regressed wOBA in .010 units. The **3.75** and **5.00 RPG** options are marked as outside the training data because the 2022–24 training data contain four rounded levels from **4.00 to 4.75**.
 
@@ -140,17 +140,23 @@ Together they give `100·wOBA × [(1 − w)·low_s + w·high_s]`: in each state 
 
 All nine models are fitted on the same QR-compressed training data. Each comparison model except `both_interactions_100` and `both_interactions_by_base_102` differs from the final model in one respect.
 
-| Model | Terms | 2025 RMSE | Final minus model (95% interval) |
-| --- | --- | --- | --- |
-| `final_75` | 75 | 0.974403 | — |
-| `final_75_unconstrained`: no wOBA bound | 75 | 0.974403 | identical |
-| `with_speed_rpg_76`: adds a shared speed × RPG term | 76 | 0.974399 | −0.000022 to +0.000031 |
-| `woba_rpg_interaction_99`: wOBA slope varies with RPG between the 3.75 and 5.00 endpoints | 99 | 0.974422 | −0.000075 to +0.000035 |
-| `fangraphs_72`: no runner terms, as in the FanGraphs tool | 72 | 0.974628 | −0.000360 to −0.000091 |
-| `re24_table_24`: state averages only | 24 | 0.976110 | −0.002126 to −0.001302 |
-| `both_interactions_100`: wOBA × RPG and speed × RPG together | 100 | 0.974417 | −0.000073 to +0.000045 |
-| `with_speed_rpg_by_base_78`: adds a speed × RPG term for each base | 78 | 0.974390 | −0.000024 to +0.000047 |
-| `both_interactions_by_base_102`: wOBA × RPG and speed × RPG for each base | 102 | 0.974409 | −0.000067 to +0.000055 |
+| Model | Terms | 2025 RMSE | Skill vs table | Final minus model (95% interval) |
+| --- | --- | --- | --- | --- |
+| `final_75` | 75 | 0.974403 | 0.349% | — |
+| `final_75_unconstrained`: no wOBA bound | 75 | 0.974403 | 0.349% | identical |
+| `with_speed_rpg_76`: adds a shared speed × RPG term | 76 | 0.974399 | 0.350% | −0.000022 to +0.000031 |
+| `woba_rpg_interaction_99`: wOBA slope varies with RPG between the 3.75 and 5.00 endpoints | 99 | 0.974422 | 0.346% | −0.000075 to +0.000035 |
+| `fangraphs_72`: no runner terms, as in the FanGraphs tool | 72 | 0.974628 | 0.303% | −0.000360 to −0.000091 |
+| `re24_table_24`: state averages only | 24 | 0.976110 | 0 | −0.002126 to −0.001302 |
+| `both_interactions_100`: wOBA × RPG and speed × RPG together | 100 | 0.974417 | 0.346% | −0.000073 to +0.000045 |
+| `with_speed_rpg_by_base_78`: adds a speed × RPG term for each base | 78 | 0.974390 | 0.352% | −0.000024 to +0.000047 |
+| `both_interactions_by_base_102`: wOBA × RPG and speed × RPG for each base | 102 | 0.974409 | 0.348% | −0.000067 to +0.000055 |
+
+**Skill vs table** is `1 − MSE_model / MSE_table`, where `MSE_table` is the 2025 squared error of `re24_table_24`, the plain 24-state RE24 table. It is the share of the table's squared error that the model removes, the same idea as an incremental R² over the base-out state alone. It is not an accuracy: most of the variation in runs after a PA is chance that no model can predict, so even good models score well below 1%.
+
+- **Reading the size.** For nested least-squares fits, the drop in MSE equals the mean squared difference between the model's predictions and the table's. That holds exactly on the training data and approximately on 2025. The final model removes 0.00333 runs², so it moves the table value by about √0.00333 ≈ ±0.058 runs for a typical PA.
+- **Reading the parts.** Batter wOBA and RPG (`fangraphs_72`) remove 0.303%. Adding runner speed raises this to 0.349%, about 15% more.
+- **Ranking.** Skill is RMSE on another scale, so it ranks the models the same way. Whether a gap is real still comes from the bootstrap intervals.
 
 The per-base models replace the one shared speed × RPG coefficient with three: the column for base *b* is that runner's centered Sprint Speed times (team RPG − 4.446) / 0.25. The shared column is the sum of the three, so the 76- and 100-term models are the per-base models with equal coefficients. The fitted coefficients are in `speed_rpg_terms.csv`:
 
@@ -177,7 +183,7 @@ python -X utf8 scripts/re24_compare.py --pitches data/statcast
 ```
 
 The command writes these files to [`outputs/compare-from2022-valid2025`](outputs/compare-from2022-valid2025):
-- evaluation, calibration, bootstrap, and leave-one-season-out tables;
+- evaluation (including `skill_vs_table`), calibration, bootstrap, and leave-one-season-out tables;
 - the 75 named coefficients (`coefficients.csv`) and `fit.npz`;
 - `batter_season_woba.csv` for 2022–24, with player names;
 - `speed_rpg_terms.csv`, the speed and speed × RPG coefficients per base for every model with runner speed;

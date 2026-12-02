@@ -5,6 +5,7 @@
    "label": "Final: one wOBA slope per state",
    "terms": 75,
    "rmse": 0.9744027981524829,
+   "skill": 0.003494020745391957,
    "intercept": [
     -0.05988402788511743,
     -0.008040022126303467,
@@ -125,6 +126,7 @@
    "label": "wOBA slope changes with RPG",
    "terms": 99,
    "rmse": 0.9744217459124754,
+   "skill": 0.003455265233312854,
    "intercept": [
     -0.06276504355922818,
     -0.014001328487674424,
@@ -245,6 +247,7 @@
    "label": "wOBA slope and each base's speed slope change with RPG",
    "terms": 102,
    "rmse": 0.9744087470533039,
+   "skill": 0.0034818530189741903,
    "intercept": [
     -0.0627650435592274,
     -0.013936514510275055,
