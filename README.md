@@ -111,7 +111,30 @@ The interaction models let those values change with RPG. The models below were r
 | `both_interactions_by_base_102` (wOBA × RPG and speed × RPG per base): gap | 0.053 | 0.096 |
 | `both_interactions_by_base_102`: runner on second, +1 ft/s | −0.0073 | +0.0243 |
 
-In these models the batter gap nearly doubles between 4.00 and 4.75 RPG. With one shared speed × RPG term the second-base speed effect triples; with a term per base it even turns negative at 4.00 RPG, which is not plausible. The 2025 RMSE was 0.980084 for the 99-term model, 0.980085 for the 100-term model, and 0.980079 for the 102-term model. Neither did better than the final model's 0.980049. The fitted interactions look large in one state, but over all PAs they move predictions by only a few hundredths of a run, which is too little to show up against per-PA run variance. They are also estimated from only four RPG levels, 4.00 to 4.75.
+In these models the batter gap nearly doubles between 4.00 and 4.75 RPG. With one shared speed × RPG term the second-base speed effect triples; with a term per base it even turns negative at 4.00 RPG, which is not plausible. The 2025 RMSE was 0.980084 for the 99-term model, 0.980085 for the 100-term model, and 0.980079 for the 102-term model. None did better than the final model's 0.980049. The fitted interactions look large in one state, but over all PAs they move predictions by only a few hundredths of a run, which is too little to show up against per-PA run variance. They are also estimated from only four RPG levels, 4.00 to 4.75.
+
+### The 48 wOBA × RPG terms
+
+The 99-, 100-, and 102-term models replace the final model's 24 wOBA slopes with 48 terms, so that the same wOBA difference can be worth a different number of runs in different scoring environments, separately in each base-out state. They are not used in the final model.
+
+For a PA in state *s*, the code computes a weight `w = (team RPG − 3.75) / 1.25`, which is 0 at 3.75 RPG and 1 at 5.00, and fills two columns for that state:
+
+| Column block | Value (in the PA's own state; 0 in the other 23) | Coefficient |
+| --- | --- | --- |
+| `WOBA_LOW`, 24 columns | `100·wOBA × (1 − w)` | wOBA slope at 3.75 RPG |
+| `WOBA_HIGH`, 24 columns | `100·wOBA × w` | wOBA slope at 5.00 RPG |
+
+Together they give `100·wOBA × [(1 − w)·low_s + w·high_s]`: in each state the wOBA slope is a straight line in RPG, from `low_s` at 3.75 to `high_s` at 5.00. Example: 1 out, runner on second, a .350 batter at 4.50 RPG. Then w = 0.6 and the two columns are 35 × 0.4 = 14 and 35 × 0.6 = 21. With the 99-term model's endpoints, 0.0125 and 0.0370, +.010 wOBA is worth 0.4 × 0.0125 + 0.6 × 0.0370 = 0.0272 runs:
+
+| RPG | 3.75 | 4.50 | 5.00 |
+| --- | --- | --- | --- |
+| `woba_rpg_interaction_99`, runs per +.010 wOBA | +0.013 | +0.027 | +0.037 |
+| `final_75`, runs per +.010 wOBA | +0.026 | +0.026 | +0.026 |
+
+- **Why endpoints instead of `a + b × RPG`.** Both use 48 numbers and give the same fit. With endpoints, every slope between 3.75 and 5.00 is a weighted average of two values, so bounding both at 0.000001 or more keeps the wOBA effect positive at every RPG in the range. With `a + b × RPG`, positivity across the range is a condition on a combination of *a* and *b*, which a bound on each coefficient cannot express.
+- **Why 3.75 and 5.00.** They span the FanGraphs tool's RPG range, which the explorer also offers. The 2022–24 training data contain only 4.00 to 4.75, so both endpoints are extrapolations along the line, and some sit at the 0.000001 bound.
+- **How they relate to the final model.** If `low_s = high_s` in every state, the line is flat and the model is the final model's one slope per state. The 99-term model has 75 − 24 + 48 = 99 terms. All terms are fitted together in one bounded least-squares problem.
+- **What the test found.** Letting the wOBA effect vary with RPG did not improve the 2025 fit (0.980084 against 0.980049; the bootstrap interval includes 0). This does not show that the effect is constant: four RPG levels are too few to detect a small dependence.
 
 ## Comparison on 2025
 
