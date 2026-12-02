@@ -4,7 +4,7 @@ This project estimates how many runs the batting team will score **from the firs
 
 **▶ [Open the interactive explorer](https://wiitytily0529.github.io/RE24_run_environment_runner_speed/outputs/re24-model-explorer.html)**
 
-**Key result:** on held-out 2025 data (171,861 PA starts), adding individual runner Sprint Speed improves on the FanGraphs-style batter-and-run-environment model (72 terms) and on the plain RE24 table. Both bootstrap intervals exclude zero. Letting the wOBA or speed effects vary with run environment gives no measurable gain. In the final 75-term model, +.010 batter wOBA is worth +0.017 runs with no outs and the bases empty, and +0.054 with two outs and the bases loaded.
+**Key result:** on held-out 2025 data (165,070 PA starts in innings 1–8), adding individual runner Sprint Speed improves on the FanGraphs-style batter-and-run-environment model (72 terms) and on the plain RE24 table. Both bootstrap intervals exclude zero. Letting the wOBA or speed effects vary with run environment gives no measurable gain. In the final 75-term model, +.010 batter wOBA is worth +0.017 runs with no outs and the bases empty, and +0.055 with two outs and the bases loaded.
 
 ## Research question
 
@@ -18,7 +18,7 @@ Open the [live page](https://wiitytily0529.github.io/RE24_run_environment_runner
 2. Click the bases on the diamond to add or remove runners, and select **0**, **1**, or **2** outs.
 3. Choose **regressed batter wOBA** in **.010** steps and **team RPG** from **3.75 to 5.00** in **0.25** steps. RPG means runs per **team** per game.
 4. Set the Sprint Speed of each occupied runner in **1 ft/s** steps. Only occupied bases show a speed selector. For a runner whose speed is unknown, choose the training average, about 27 ft/s.
-5. Compare **Observed 2025** with the **Model prediction**. The observed value averages eligible 2025 starts in the selected base-out state across batters and scoring environments. The prediction uses the settings you choose.
+5. Compare **Observed 2025** with the **Model prediction**. The observed value averages eligible 2025 starts in innings 1–8 in the selected base-out state across batters and scoring environments. The prediction uses the settings you choose.
 6. Switch between **Table** and **Graph** to see the contributions to the difference. **What one step adds** shows the predicted change from +.010 wOBA, or from +1 ft/s for one runner, holding the other settings fixed.
 7. The table under the result shows all three models' predictions and step values for the current situation. Change RPG between 4.00 and 4.75 to see the two interaction models change while the final model stays fixed.
 
@@ -55,7 +55,7 @@ The breakdown uses .320 wOBA as a display reference. The model fit uses raw regr
 | Games that resumed on a later date | `data/reference/suspended_games.csv` |
 | Player names by MLB ID, from the MLB Stats API | `data/reference/player_names.csv` |
 
-1. **Reconstruct plate appearance starts.** Keep regular-season pitches. Sort by game, half-inning, PA, and pitch, then use the first pitch to read the outs, runners, batter, and batting-team score. Define the target as the batting team's verified final half-inning score minus its score at PA start. The next half-inning's fielding score supplies the final score. The PA modeling sample excludes extra innings, halves without a following half to confirm the score, and listed later-resumed games.
+1. **Reconstruct plate appearance starts.** Keep regular-season pitches. Sort by game, half-inning, PA, and pitch, then use the first pitch to read the outs, runners, batter, and batting-team score. Define the target as the batting team's verified final half-inning score minus its score at PA start. The next half-inning's fielding score supplies the final score. The PA modeling sample excludes extra innings, halves without a following half to confirm the score, and listed later-resumed games. `re24_compare.py` also drops the 9th inning: a 9th-inning half is kept only if another half follows, which depends on the score. A scoreless top of the 9th with the home team ahead, for example, has no bottom half and would be dropped, which inflates the remaining 9th-inning means. Innings 1–8 always have a following half. Including the 9th raised the 2022–24 state means by up to 0.021 runs.
 2. **Calculate the scoring environment.** Recover each team's final game score and group by its league (AL or NL), season, and month. Combine March with April and September with October. For each group, divide runs by the number of team-game appearances and round the team RPG to the nearest **0.25**. Each PA receives the value for its batting team's league and month. An interleague game can therefore have different RPG inputs for its two clubs. The exported scoring table includes both the original and rounded values.
 3. **Build batter wOBA.** Use each batter's full-season PA outcomes and that season's FanGraphs Guts event weights. The wOBA denominator is AB + BB − IBB + SF + HBP. Interpolate the published reliability and sample mean by PA count, as in the FanGraphs method. The regressed input is `reliability × observed wOBA + (1 − reliability) × sample mean`, rounded to the nearest **.010**. Every PA in a season uses the batter's full-season value, even though RPG changes by month.
 4. **Build individual runner inputs.** Match MLB player IDs to the same-season Sprint Speed file first, then use the closest available season, preferring the earlier year in a tie. Round measured speeds to the nearest **1 ft/s**. A runner whose speed is still unknown counts as an average runner. About 0.1% of runners on each base are unknown. An empty base contributes zero.
@@ -83,35 +83,35 @@ expected runs = intercept_s
 
 The wOBA slopes are bounded to at least 0.000001 runs per +.010 wOBA. None reached the bound, so the result equals ordinary least squares. The code reduces the training data with chunked QR and then solves with SciPy's bounded-variable least squares.
 
-The model trains on **515,255 PA starts from 2022–24** and validates on **171,861 starts from 2025**. 2021 is left out because pitchers still batted in NL parks: they took 2.77% of the 2021 wOBA opportunities and 0.13% or less from 2022 on. The 2025 batter wOBA uses the 2025 Guts weights (.691, .722, .882, 1.252, 1.584, 2.037). With those weights, league wOBA is .3129 against FanGraphs' .313.
+The model trains on **494,536 PA starts from innings 1–8 of 2022–24** and validates on **165,070 starts from innings 1–8 of 2025**. 2021 is left out because pitchers still batted in NL parks: they took 2.77% of the 2021 wOBA opportunities and 0.13% or less from 2022 on. The 2025 batter wOBA uses the 2025 Guts weights (.691, .722, .882, 1.252, 1.584, 2.037). With those weights, league wOBA is .3129 against FanGraphs' .313.
 
 ### How RPG enters the final model
 
-In the final model the wOBA, RPG, and speed terms are added, never multiplied. RPG therefore raises or lowers a state's expected runs, but it does not change what +.010 wOBA or +1 ft/s is worth. The wOBA slope differs by state, from +0.0172 runs per .010 with 0 outs and bases empty to +0.0543 with 2 outs and bases loaded, but each state's slope is the same at every RPG. The FanGraphs tool makes the same assumption.
+In the final model the wOBA, RPG, and speed terms are added, never multiplied. RPG therefore raises or lowers a state's expected runs, but it does not change what +.010 wOBA or +1 ft/s is worth. The wOBA slope differs by state, from +0.0171 runs per .010 with 0 outs and bases empty to +0.0547 with 2 outs and bases loaded, but each state's slope is the same at every RPG. The FanGraphs tool makes the same assumption.
 
-Example: 1 out, runner on second at the average speed (27.38 ft/s). The final model's coefficients are +0.0261 runs per .010 wOBA and +0.0126 runs per +0.25 RPG.
+Example: 1 out, runner on second at the average speed (27.37 ft/s). The final model's coefficients are +0.0263 runs per .010 wOBA and +0.0102 runs per +0.25 RPG.
 
 | `final_75` | RPG 4.00 | RPG 4.75 |
 | --- | --- | --- |
-| .320 batter | 0.660 | 0.698 |
-| .350 batter | 0.738 | 0.776 |
-| Gap (.350 − .320) | 0.078 | 0.078 |
-| Runner on second, +1 ft/s | +0.0117 | +0.0117 |
+| .320 batter | 0.664 | 0.695 |
+| .350 batter | 0.743 | 0.774 |
+| Gap (.350 − .320) | 0.079 | 0.079 |
+| Runner on second, +1 ft/s | +0.0134 | +0.0134 |
 
-Higher RPG adds the same 0.038 runs to both batters, so the gap stays 0.078. Because the gap is a fixed number of runs, it is a slightly smaller share of expected runs in a high-scoring month: 11.8% at 4.00 RPG and 11.2% at 4.75.
+Higher RPG adds the same 0.031 runs to both batters, so the gap stays 0.079. Because the gap is a fixed number of runs, it is a slightly smaller share of expected runs in a high-scoring month: 11.9% at 4.00 RPG and 11.4% at 4.75.
 
 The interaction models let those values change with RPG. The models below were refitted on the same 2022–24 data for this example:
 
 | Same example | RPG 4.00 | RPG 4.75 |
 | --- | --- | --- |
-| `woba_rpg_interaction_99` (wOBA × RPG): gap | 0.052 | 0.096 |
-| `woba_rpg_interaction_99`: runner on second, +1 ft/s | +0.0116 | +0.0116 |
-| `both_interactions_100` (wOBA × RPG and one shared speed × RPG term): gap | 0.053 | 0.096 |
-| `both_interactions_100`: runner on second, +1 ft/s | +0.0052 | +0.0158 |
-| `both_interactions_by_base_102` (wOBA × RPG and speed × RPG per base): gap | 0.053 | 0.096 |
-| `both_interactions_by_base_102`: runner on second, +1 ft/s | −0.0073 | +0.0243 |
+| `woba_rpg_interaction_99` (wOBA × RPG): gap | 0.054 | 0.097 |
+| `woba_rpg_interaction_99`: runner on second, +1 ft/s | +0.0134 | +0.0134 |
+| `both_interactions_100` (wOBA × RPG and one shared speed × RPG term): gap | 0.054 | 0.096 |
+| `both_interactions_100`: runner on second, +1 ft/s | +0.0078 | +0.0171 |
+| `both_interactions_by_base_102` (wOBA × RPG and speed × RPG per base): gap | 0.055 | 0.095 |
+| `both_interactions_by_base_102`: runner on second, +1 ft/s | −0.0031 | +0.0244 |
 
-In these models the batter gap nearly doubles between 4.00 and 4.75 RPG. With one shared speed × RPG term the second-base speed effect triples; with a term per base it even turns negative at 4.00 RPG, which is not plausible. The 2025 RMSE was 0.980084 for the 99-term model, 0.980085 for the 100-term model, and 0.980079 for the 102-term model. None did better than the final model's 0.980049. The fitted interactions look large in one state, but over all PAs they move predictions by only a few hundredths of a run, which is too little to show up against per-PA run variance. They are also estimated from only four RPG levels, 4.00 to 4.75.
+In these models the batter gap nearly doubles between 4.00 and 4.75 RPG. With one shared speed × RPG term the second-base speed effect more than doubles; with a term per base it even turns negative at 4.00 RPG, which is not plausible. The 2025 RMSE was 0.974422 for the 99-term model, 0.974417 for the 100-term model, and 0.974409 for the 102-term model. None did better than the final model's 0.974403. The fitted interactions look large in one state, but over all PAs they move predictions by only a few hundredths of a run, which is too little to show up against per-PA run variance. They are also estimated from only four RPG levels, 4.00 to 4.75.
 
 ### The 48 wOBA × RPG terms
 
@@ -124,7 +124,7 @@ For a PA in state *s*, the code computes a weight `w = (team RPG − 3.75) / 1.2
 | `WOBA_LOW`, 24 columns | `100·wOBA × (1 − w)` | wOBA slope at 3.75 RPG |
 | `WOBA_HIGH`, 24 columns | `100·wOBA × w` | wOBA slope at 5.00 RPG |
 
-Together they give `100·wOBA × [(1 − w)·low_s + w·high_s]`: in each state the wOBA slope is a straight line in RPG, from `low_s` at 3.75 to `high_s` at 5.00. Example: 1 out, runner on second, a .350 batter at 4.50 RPG. Then w = 0.6 and the two columns are 35 × 0.4 = 14 and 35 × 0.6 = 21. With the 99-term model's endpoints, 0.0125 and 0.0370, +.010 wOBA is worth 0.4 × 0.0125 + 0.6 × 0.0370 = 0.0272 runs:
+Together they give `100·wOBA × [(1 − w)·low_s + w·high_s]`: in each state the wOBA slope is a straight line in RPG, from `low_s` at 3.75 to `high_s` at 5.00. Example: 1 out, runner on second, a .350 batter at 4.50 RPG. Then w = 0.6 and the two columns are 35 × 0.4 = 14 and 35 × 0.6 = 21. With the 99-term model's endpoints, 0.0131 and 0.0370, +.010 wOBA is worth 0.4 × 0.0131 + 0.6 × 0.0370 = 0.0275 runs:
 
 | RPG | 3.75 | 4.50 | 5.00 |
 | --- | --- | --- | --- |
@@ -134,7 +134,7 @@ Together they give `100·wOBA × [(1 − w)·low_s + w·high_s]`: in each state 
 - **Why endpoints instead of `a + b × RPG`.** Both use 48 numbers and give the same fit. With endpoints, every slope between 3.75 and 5.00 is a weighted average of two values, so bounding both at 0.000001 or more keeps the wOBA effect positive at every RPG in the range. With `a + b × RPG`, positivity across the range is a condition on a combination of *a* and *b*, which a bound on each coefficient cannot express.
 - **Why 3.75 and 5.00.** They span the FanGraphs tool's RPG range, which the explorer also offers. The 2022–24 training data contain only 4.00 to 4.75, so both endpoints are extrapolations along the line, and some sit at the 0.000001 bound.
 - **How they relate to the final model.** If `low_s = high_s` in every state, the line is flat and the model is the final model's one slope per state. The 99-term model has 75 − 24 + 48 = 99 terms. All terms are fitted together in one bounded least-squares problem.
-- **What the test found.** Letting the wOBA effect vary with RPG did not improve the 2025 fit (0.980084 against 0.980049; the bootstrap interval includes 0). This does not show that the effect is constant: four RPG levels are too few to detect a small dependence.
+- **What the test found.** Letting the wOBA effect vary with RPG did not improve the 2025 fit (0.974422 against 0.974403; the bootstrap interval includes 0). This does not show that the effect is constant: four RPG levels are too few to detect a small dependence.
 
 ## Comparison on 2025
 
@@ -142,30 +142,30 @@ All nine models are fitted on the same QR-compressed training data. Each compari
 
 | Model | Terms | 2025 RMSE | Final minus model (95% interval) |
 | --- | --- | --- | --- |
-| `final_75` | 75 | 0.980049 | — |
-| `final_75_unconstrained`: no wOBA bound | 75 | 0.980049 | identical |
-| `with_speed_rpg_76`: adds a shared speed × RPG term | 76 | 0.980050 | −0.000032 to +0.000029 |
-| `woba_rpg_interaction_99`: wOBA slope varies with RPG between the 3.75 and 5.00 endpoints | 99 | 0.980084 | −0.000091 to +0.000020 |
-| `fangraphs_72`: no runner terms, as in the FanGraphs tool | 72 | 0.980280 | −0.000360 to −0.000108 |
-| `re24_table_24`: state averages only | 24 | 0.981714 | −0.002066 to −0.001243 |
-| `both_interactions_100`: wOBA × RPG and speed × RPG together | 100 | 0.980085 | −0.000094 to +0.000023 |
-| `with_speed_rpg_by_base_78`: adds a speed × RPG term for each base | 78 | 0.980045 | −0.000039 to +0.000044 |
-| `both_interactions_by_base_102`: wOBA × RPG and speed × RPG for each base | 102 | 0.980079 | −0.000093 to +0.000033 |
+| `final_75` | 75 | 0.974403 | — |
+| `final_75_unconstrained`: no wOBA bound | 75 | 0.974403 | identical |
+| `with_speed_rpg_76`: adds a shared speed × RPG term | 76 | 0.974399 | −0.000022 to +0.000031 |
+| `woba_rpg_interaction_99`: wOBA slope varies with RPG between the 3.75 and 5.00 endpoints | 99 | 0.974422 | −0.000075 to +0.000035 |
+| `fangraphs_72`: no runner terms, as in the FanGraphs tool | 72 | 0.974628 | −0.000360 to −0.000091 |
+| `re24_table_24`: state averages only | 24 | 0.976110 | −0.002126 to −0.001302 |
+| `both_interactions_100`: wOBA × RPG and speed × RPG together | 100 | 0.974417 | −0.000073 to +0.000045 |
+| `with_speed_rpg_by_base_78`: adds a speed × RPG term for each base | 78 | 0.974390 | −0.000024 to +0.000047 |
+| `both_interactions_by_base_102`: wOBA × RPG and speed × RPG for each base | 102 | 0.974409 | −0.000067 to +0.000055 |
 
 The per-base models replace the one shared speed × RPG coefficient with three: the column for base *b* is that runner's centered Sprint Speed times (team RPG − 4.446) / 0.25. The shared column is the sum of the three, so the 76- and 100-term models are the per-base models with equal coefficients. The fitted coefficients are in `speed_rpg_terms.csv`:
 
 | Model | 1B | 2B | 3B |
 | --- | --- | --- | --- |
-| `with_speed_rpg_76` (shared) | +0.0037 | +0.0037 | +0.0037 |
-| `with_speed_rpg_by_base_78` | +0.0006 | +0.0105 | +0.0020 |
-| `both_interactions_by_base_102` | +0.0004 | +0.0105 | +0.0017 |
+| `with_speed_rpg_76` (shared) | +0.0032 | +0.0032 | +0.0032 |
+| `with_speed_rpg_by_base_78` | +0.0007 | +0.0091 | +0.0007 |
+| `both_interactions_by_base_102` | +0.0005 | +0.0092 | +0.0005 |
 
-The intervals come from a paired game-level bootstrap with 2,000 resamples. RMSE stays near 0.98 for every model because runs after a single PA vary widely, so compare the intervals rather than the raw RMSE gaps. None of the models produced a negative 2025 prediction.
+The intervals come from a paired game-level bootstrap with 2,000 resamples. RMSE stays near 0.97 for every model because runs after a single PA vary widely, so compare the intervals rather than the raw RMSE gaps. None of the models produced a negative 2025 prediction.
 
 - **Runner speed helps.** The final model beats `fangraphs_72` and the plain RE24 table, and both intervals exclude 0.
-- **Neither RPG interaction helps.** Adding wOBA × RPG (24 terms), a shared speed × RPG term (1 term), or a speed × RPG term per base (3 terms) gives no measurable improvement, and every interval includes 0. `with_speed_rpg_by_base_78` has the lowest 2025 RMSE, but only by 0.000004. This agrees with the FanGraphs article, which found that wOBA × run-environment interactions did not improve its fit. The interactions are too small to detect with 2022–24 data. That is not proof that they are zero.
-- **Speed × RPG behaves badly outside the data.** In `with_speed_rpg_76`, extending the line to 3.75 RPG makes the third-base speed effect negative (−0.0026 runs per ft/s). This is one reason the final model leaves the term out. With a term per base it is worse: in `with_speed_rpg_by_base_78` the second-base speed effect is −0.0072 runs per ft/s at 4.00 RPG, a level inside the training data, and +0.0242 at 4.75.
-- **Leave-one-season-out over 2022–25** puts `re24_table_24` last and `fangraphs_72` second to last in every held-out season. The models with runner speed are within 0.00006 RMSE of each other, with no consistent winner. `with_speed_rpg_by_base_78` is best for 2022 and 2025, `woba_rpg_interaction_99` for 2023, and `both_interactions_100` for 2024.
+- **Neither RPG interaction helps.** Adding wOBA × RPG (24 terms), a shared speed × RPG term (1 term), or a speed × RPG term per base (3 terms) gives no measurable improvement, and every interval includes 0. `with_speed_rpg_by_base_78` has the lowest 2025 RMSE, but only by 0.000013. This agrees with the FanGraphs article, which found that wOBA × run-environment interactions did not improve its fit. The interactions are too small to detect with 2022–24 data. That is not proof that they are zero.
+- **Speed × RPG behaves badly outside the data.** In `with_speed_rpg_76`, extending the line to 3.75 RPG makes the third-base speed effect slightly negative (−0.0006 runs per ft/s). This is one reason the final model leaves the term out. With a term per base it is worse: in `with_speed_rpg_by_base_78` the second-base speed effect is −0.0029 runs per ft/s at 4.00 RPG, a level inside the training data, and +0.0243 at 4.75.
+- **Leave-one-season-out over 2022–25** puts `re24_table_24` last and `fangraphs_72` second to last in every held-out season. The models with runner speed are within 0.00007 RMSE of each other, with no consistent winner. `with_speed_rpg_by_base_78` is best for 2022 and 2025, `woba_rpg_interaction_99` for 2023, and `both_interactions_100` for 2024.
 
 ## Reproduce the fit
 
@@ -208,7 +208,7 @@ python tests/check_monotone_outputs.py path/to/saved-copy
 - The model is retrospective: full-season batter wOBA, full-month scoring levels, and some Sprint Speed measurements use information from after the PA.
 - RPG is rounded to four observed levels (4.00–4.75), so the 3.75 and 5.00 options in the explorer extrapolate.
 - RMSE differences between models are tiny compared with per-PA run variance; conclusions rest on the paired bootstrap intervals.
-- Extra innings, half-innings without a following half to confirm the score, and listed resumed games are excluded.
+- The 9th inning, extra innings, half-innings without a following half to confirm the score, and listed resumed games are excluded, so the model describes innings 1–8.
 - Pitcher, defence, and park are not modelled.
 
 ## References

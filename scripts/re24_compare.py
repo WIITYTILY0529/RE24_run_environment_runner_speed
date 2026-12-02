@@ -2,7 +2,8 @@
 
 Trains on 2022–24 and validates on 2025 by default. Uses league-month team RPG,
 full-season FanGraphs-style regressed wOBA, and 1 ft/s Sprint Speed. A runner
-with unknown Sprint Speed is treated as an average runner.
+with unknown Sprint Speed is treated as an average runner. Only PA starts in
+innings 1-8 are used.
 """
 
 from pathlib import Path
@@ -19,6 +20,10 @@ from re24_monotone import MIN_WOBA_EFFECT, RPG_HIGH, RPG_LOW, RPG_UNIT, bootstra
 from re24_rounded_inputs import season_woba
 
 FIRST_SEASON, VALID_SEASON = 2022, 2025
+# A 9th-inning half is kept only if another half follows it, which depends on the
+# score: a scoreless top 9th with the home team ahead is dropped. Innings 1-8 always
+# have a following half, so they are used alone.
+LAST_INNING = 8
 SPEEDS = ["speed_1", "speed_2", "speed_3"]
 RUNNERS = ["runner_1", "runner_2", "runner_3"]
 
@@ -197,6 +202,7 @@ def main(pitch_dir=None, first_season=FIRST_SEASON, valid_season=VALID_SEASON):
                                                first_season=first_season, last_season=valid_season)
     batters = batter_table(pitches, project, range(first_season, valid_season))
     del pitches
+    rows = rows[rows.inning.le(LAST_INNING)]
     train = rows[rows.season.between(first_season, valid_season - 1)]
     valid = rows[rows.season.eq(valid_season)]
     assert set(train.season) == set(range(first_season, valid_season))
